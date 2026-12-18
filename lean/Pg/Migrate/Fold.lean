@@ -267,7 +267,7 @@ def foldCreateTable (st : TopCreateStmt) (s : FoldState) : FoldState :=
       * Resolve the return type → OID (falls back to 2278 = void).
       * Collect names / modes / types separately (preserving order).
       * `proargmodes` is emitted only if any mode is non-default,
-        matching the C tool's `has_modes` branch and savvi-studio's
+        matching the C tool's `has_modes` branch and a downstream application's
         on-disk PgProc representation (empty list means "all IN"). -/
 def foldCreateFunction (st : TopCreateFunctionStmt) (s : FoldState) : FoldState :=
   let schema := st.qualName.schema.getD "public"
