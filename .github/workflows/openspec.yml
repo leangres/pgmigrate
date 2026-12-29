@@ -1,0 +1,32 @@
+name: openspec
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: specs, changes and skill links
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      OPENSPEC_TELEMETRY: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx --yes @fission-ai/openspec@2.4.2 validate --all --strict --no-interactive
+      - name: every skill is linked for Claude Code
+        run: |
+          status=0
+          for dir in .agents/skills/*/; do
+            name=$(basename "$dir")
+            test -f ".claude/skills/$name/SKILL.md" || { echo "FAIL: .claude/skills/$name does not resolve" >&2; status=1; }
+          done
+          for link in .claude/skills/*; do
+            test -f "$link/SKILL.md" || { echo "FAIL: $link is dangling" >&2; status=1; }
+          done
+          exit $status

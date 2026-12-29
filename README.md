@@ -3,8 +3,9 @@
 **Postgres schema migrations, in Lean 4 — the layer where "provable migration"
 gets built.**
 
-Today this holds one thing: `Fold`, the DDL→catalog projection. The rest of the
-module is the work it exists for.
+Today this holds two things: `Fold`, which rebuilds a catalog from a schema that already
+ran, and `step`, which decides whether a statement may run against a catalog. `step`
+is early and still accepts some statements that it does not fully model.
 
 Part of [leangres](https://github.com/leangres). It sits at the top of the
 dependency graph.
@@ -44,13 +45,20 @@ void the claim.
 So the validating transition function is written **beside** it, not over it:
 
 ```lean
-step : Snapshot → Stmt → Except CatalogError Snapshot
+step : CatalogState → Stmt → Except CatalogError CatalogState
 ```
 
-with real preconditions and a typed error taxonomy. Where `step` and `Fold`
+with real preconditions and a typed error taxonomy. `run` applies a list of statements
+and reports the position of the first one that is refused. Do not read a successful run
+as proof that a migration is right: see
+[`close-transition-gaps`](openspec/changes/close-transition-gaps/proposal.md) for what
+`step` accepts today without modeling it.
+
+Where `step` and `Fold`
 disagree on a schema both accept, that disagreement is a **finding to triage** —
-several will be real defects in the production schema — not a bug in either. Expect
-the agreement theorem to fail on first run; that is the point of writing it.
+several will be real defects in the production schema — not a bug in either. No target
+compares them yet. Expect the comparison to fail on first run; that is the point of
+writing it.
 
 ## Why `Fold` lives here and not in pgcatalog
 
@@ -68,26 +76,12 @@ module path and namespace are independent in Lean: `Snapshot.ofTopParseResult` a
 friends resolve exactly as before for anyone with `open Pg.Catalog`, and only the
 import line moves. Renaming the namespace too is a separate decision.
 
-## The roadmap this module is for
+## What is planned
 
-Roughly in dependency order, each step useful before the next:
-
-1. **Statement closure over mutating DDL** — the full `ALTER TABLE` action set, the
-   `DROP` family with `CASCADE`/`RESTRICT`, renames, `ALTER TYPE … ADD VALUE`.
-   Lands in `pgast`.
-2. **Top-level DML** — `INSERT`/`UPDATE`/`DELETE`/`MERGE`/`SELECT` as statements
-   rather than fragments inside PL/pgSQL bodies. Also `pgast`.
-3. **A catalog transition that can fail** — `step`, above. Needs the catalog kernel
-   extended with `pg_constraint`, `pg_index` and `pg_depend`: without those there is
-   no `DROP … RESTRICT`, no `NOT VALID`/`VALIDATE`, and no FK invariant preservation.
-4. **`Migration` and its theorem** — a migration carries its intended start and end
-   catalogs; the obligation is that running it from the first yields exactly the
-   second. Decidable, because schemas are concrete data.
-5. **Safety beyond well-formedness** — hazard classification, lock-level analysis
-   against Postgres's real lock table, reversibility (where `none` is the useful
-   answer), invariant preservation.
-6. **Backfill correctness** — the step that needs a semantics for *data*, not just
-   the catalog.
+[`openspec/README.md`](openspec/README.md) lists the open changes in the order to take
+them: close the gaps in `step`, compare it with `Fold` and with a real Postgres, prove
+that a migration reaches its declared schema, then hazards, locks, backfills and
+reversibility.
 
 ### One correction worth recording up front
 
@@ -105,22 +99,27 @@ the clearest arguments for this layer existing.
 
 ## Dependencies
 
-`pgcatalog` (for `Snapshot`) and `pgquery` (for `Query.Top`, and for the generated
-`SmokeFixtureTyped` that the pipeline test folds) — both as compiled oleans. Lean
+`pgast` (for `Stmt`), `pgcatalog` (for `Snapshot` and `CatalogState`) and `pgquery` (for `Query.Top`, and for the generated
+`SmokeFixtureTyped` that the pipeline test folds) — all as compiled oleans. Lean
 core otherwise: no mathlib, no batteries. Proofs here lean on `native_decide` over
 concrete data, which needs neither.
 
 ## Consuming it
 
 ```python
-bazel_dep(name = "pgmigrate", version = "17.6.0")
+bazel_dep(name = "pgmigrate", version = "17.6.3")
 ```
 
 ## Versioning
 
-`<pg_major>.<pg_minor>.<patch>`. ⚠ A convention, not enforced —
-`compatibility_level` would have been the mechanism and Bazel 9 made it a no-op.
-See [pgcatalog](https://github.com/leangres/pgcatalog)'s `MODULE.bazel`.
+`<pg_major>.<pg_minor>.<patch>`. Bazel does not enforce this.
+The registry's admission check refuses a published graph that mixes Postgres majors.
+
+## Working on this module
+
+[`AGENTS.md`](AGENTS.md) has the rules and commands for people and coding agents.
+[`openspec/`](openspec/README.md) says what the module does today, with the test that
+shows it, and holds the planned changes.
 
 ## Provenance
 
