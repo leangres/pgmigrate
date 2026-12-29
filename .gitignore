@@ -1,6 +1,8 @@
 bazel-*
 .bazelrc.user
 .DS_Store
-.claude/
+# Local Claude Code state stays out; the skill links are shared.
+.claude/*
+!.claude/skills/
 MODULE.bazel.lock
 .lake/

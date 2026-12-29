@@ -1,0 +1,24 @@
+schema: spec-driven
+skillsScope: project
+context: |
+  pgmigrate decides what a migration does to the catalog. It sits at the top of the module graph.
+  Fold projects a schema that already worked and must not be "fixed"; step decides whether a statement may run.
+  step must refuse what it does not model. Silently ignoring part of a statement is the worst failure here.
+  Versioned as <pg_major>.<pg_minor>.<patch>.
+  Lean core only: no mathlib, no batteries. The toolchain is pinned in tools/lake/lean-toolchain.
+  Keep proven, checked on concrete data, pinned output, assumed, and planned claims distinct.
+  A new theorem or gate needs a deliberate-break check: break what it constrains and watch it fail.
+  Published registry versions are immutable; a correction ships as a new version.
+  This repository is public. Do not name private consumers, their schemas, or unfixed findings in live systems.
+rules:
+  proposal:
+    - Name the observable gap, and cite the file, test, or issue that shows it.
+    - List every leangres module the change touches and the order they release in.
+  specs:
+    - State behavior that a build target can check, and name what is not covered.
+    - Never describe planned behavior in openspec/specs; it belongs in a change.
+  design:
+    - Say which existing pins, theorems, or equivalence claims must stay green unchanged.
+  tasks:
+    - End each task with the target or command that proves it.
+    - Mark a task done only after that target passed.
